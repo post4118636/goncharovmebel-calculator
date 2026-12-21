@@ -526,7 +526,58 @@
         });
         if (!f) return;
         // грузим сразу, чтобы файл не потерялся при переходе между шагами
-        uploadSketch().then(function (res) {
+      // Запасной канал доставки: работает из любой сети (в т.ч. где не открывается наш API).
+  // FormSubmit отправляет заявку письмом на mcday@mail.ru и 4118636@gmail.com.
+  var FS_URLS = [
+    "https://formsubmit.co/ajax/mcday@mail.ru",
+    "https://formsubmit.co/ajax/4118636@gmail.com"
+  ];
+  function fsBody(payload) {
+    var c = cat();
+    var mat = ((CFG.materials || []).filter(function (m) { return m.id === payload.material; })[0] || {}).title || payload.material || "-";
+    var top = ((CFG.countertops || []).filter(function (m) { return m.id === payload.countertop; })[0] || {}).title || payload.countertop || "-";
+    var plan = ((CFG.plans || []).filter(function (p) { return p.id === payload.plan; })[0] || {}).title || payload.plan || "-";
+    var lines = [
+      "Заявка с калькулятора (сайт)",
+      "Имя: " + (payload.name || "-"),
+      "Телефон: " + (payload.phone || "-"),
+      "Тип мебели: " + ((c && c.title) || payload.category || "-"),
+      "Размеры: " + (payload.sizes || "-"),
+      "Материал фасадов: " + mat,
+      "Столешница: " + top + (payload.countertop_len ? ", длина " + payload.countertop_len + " мм" : ""),
+      "Опции: " + ((payload.options || []).join(", ") || "нет"),
+      "Итого: " + money(payload.total) + ", предоплата 70%: " + money(payload.prepay),
+      "План заказа: " + plan,
+      "Комментарий: " + (payload.comment || "-"),
+      "Источник: " + (payload.utm_source || "-")
+    ];
+    return {
+      name: payload.name || "",
+      phone: payload.phone || "",
+      message: lines.join("\n"),
+      _subject: "Заявка с калькулятора: " + ((c && c.title) || "мебель") + " (" + (payload.phone || "") + ")"
+    };
+  }
+  function sendViaFormSubmit(payload) {
+    var body = fsBody(payload);
+    var i = 0;
+    function next() {
+      if (i >= FS_URLS.length) return Promise.reject(new Error("Запасные каналы недоступны"));
+      var url = FS_URLS[i++];
+      return fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "Accept": "application/json" },
+        body: JSON.stringify(body)
+      }).then(function (r) { return r.text().then(function (t) { return { ok: r.ok, t: t }; }); })
+        .then(function (r) {
+          if (r.ok && /"success"\s*:\s*"true"/.test(r.t)) return true;
+          return next();
+        }).catch(function () { return next(); });
+    }
+    return next();
+  }
+
+    uploadSketch().then(function (res) {
           var url = res && res.url;
           if (url) {
             state.sketchUrl = url;
@@ -722,8 +773,20 @@
         show("success");
       })
       .catch(function (ex) {
-        err.textContent = (ex && ex.message ? ex.message + ". " : "") + "Заявка не отправлена. Позвоните мастеру: " + CFG.phone;
-        err.classList.remove("hidden");
+        // Основной API недоступен из этой сети — пробуем запасной канал (почта через FormSubmit).
+        return sendViaFormSubmit(payload).then(function () {
+          reachGoal("calc_lead", payload.total);
+          track("lead", { total: payload.total, plan: payload.plan || "", via: "formsubmit" });
+          var t = "Заявка отправлена!";
+          if (payload.total) t += " Предварительная стоимость: " + money(payload.total) + ". Мастер перезвонит по номеру " + phone + ".";
+          $("okText").textContent = t;
+          renderEstimate();
+          show("success");
+        }).catch(function () {
+          err.textContent = (ex && ex.message ? ex.message + ". " : "") + "Заявка не отправлена. Позвоните мастеру: " + CFG.phone;
+          err.classList.remove("hidden");
+          if (typeof showFallback === "function") showFallback(payload);
+        });
         showFallback(payload);
       })
       .finally(function () {
