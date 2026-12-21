@@ -619,10 +619,11 @@
       "Размеры: " + (payload.sizes || "-"),
       "Материал фасадов: " + ((CFG.materials || []).filter(function (m) { return m.id === payload.material; })[0] || {}).title || payload.material || "-",
       "Итого: " + money(payload.total) + ", предоплата 70%: " + money(payload.prepay),
+      "План заказа: " + (((CFG.plans || []).filter(function (p) { return p.id === payload.plan; })[0] || {}).title || payload.plan || "-"),
       "Комментарий: " + (payload.comment || "-")
     ];
     $("fbMail").href = "mailto:mcday@mail.ru?subject=" + encodeURIComponent("Заявка с калькулятора: " + ((c && c.title) || "мебель")) + "&body=" + encodeURIComponent(lines.join("\n"));
-    $("fbTg").href = "https://t.me/goncharovmebel_bot";
+    $("fbTg").href = "https://t.me/goncharovmebel_bot?start=site";
     fb.classList.remove("hidden");
   }
 
