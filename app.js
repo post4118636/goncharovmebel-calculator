@@ -550,7 +550,6 @@
       // Запасной канал доставки: работает из любой сети (в т.ч. где не открывается наш API).
   // FormSubmit отправляет заявку письмом на mcday@mail.ru и 4118636@gmail.com.
   var FS_URLS = [
-    "https://formsubmit.co/ajax/4118636@gmail.com",
     "https://formsubmit.co/ajax/mcday@mail.ru"
   ];
   function fsBody(payload) {
@@ -725,6 +724,10 @@
     btn.disabled = true;
     btn.textContent = "Отправляем…";
     var tg = tgApp();
+    // Ветку Mini App берём только при настоящей подписи Telegram (initData).
+    // В обычном браузере внутри Telegram объект Telegram.WebApp есть, но initData пуст —
+    // sendData тогда молча теряется, и заявка никуда не уходит.
+    if (tg && !(tg.initData && String(tg.initData).length > 10)) tg = null;
     if (tg) {
       // Внутри Telegram: отдаём заявку боту, он сохранит её и пришлёт мастеру.
       try {
