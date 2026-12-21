@@ -529,8 +529,8 @@
       // Запасной канал доставки: работает из любой сети (в т.ч. где не открывается наш API).
   // FormSubmit отправляет заявку письмом на mcday@mail.ru и 4118636@gmail.com.
   var FS_URLS = [
-    "https://formsubmit.co/ajax/mcday@mail.ru",
-    "https://formsubmit.co/ajax/4118636@gmail.com"
+    "https://formsubmit.co/ajax/4118636@gmail.com",
+    "https://formsubmit.co/ajax/mcday@mail.ru"
   ];
   function fsBody(payload) {
     var c = cat();
@@ -564,15 +564,21 @@
     function next() {
       if (i >= FS_URLS.length) return Promise.reject(new Error("Запасные каналы недоступны"));
       var url = FS_URLS[i++];
+      // Content-Type: text/plain — простой запрос без CORS-preflight, иначе Cloudflare
+      // отбивает браузер вызовом OPTIONS. Тело при этом остаётся JSON-строкой.
+      var ctrl = (typeof AbortController !== "undefined") ? new AbortController() : null;
+      var timer = ctrl ? setTimeout(function () { try { ctrl.abort(); } catch (e) {} }, 20000) : null;
       return fetch(url, {
         method: "POST",
-        headers: { "Content-Type": "application/json", "Accept": "application/json" },
-        body: JSON.stringify(body)
+        headers: { "Content-Type": "text/plain;charset=UTF-8" },
+        body: JSON.stringify(body),
+        signal: ctrl ? ctrl.signal : undefined
       }).then(function (r) { return r.text().then(function (t) { return { ok: r.ok, t: t }; }); })
         .then(function (r) {
+          if (timer) clearTimeout(timer);
           if (r.ok && /"success"\s*:\s*"true"/.test(r.t)) return true;
           return next();
-        }).catch(function () { return next(); });
+        }).catch(function () { if (timer) clearTimeout(timer); return next(); });
     }
     return next();
   }
@@ -644,13 +650,17 @@
       }
       var fd = new FormData();
       fd.append("file", file);
-      return fetch(API+"/api/upload", { method: "POST", body: fd }).then(function (r) {
+      var ctrl = (typeof AbortController !== "undefined") ? new AbortController() : null;
+      var timer = ctrl ? setTimeout(function () { try { ctrl.abort(); } catch (e) {} }, 12000) : null;
+      return fetch(API+"/api/upload", { method: "POST", body: fd, signal: ctrl ? ctrl.signal : undefined }).then(function (r) {
         if (!r.ok) throw new Error("Сервер не принял файл (" + r.status + ")");
         return r.json();
       }).then(function (j) {
+        if (timer) clearTimeout(timer);
         if (!j || !j.ok) throw new Error((j && j.error) || "Файл не загрузился");
         return { url: j.url, error: null };
       }).catch(function (e) {
+        if (timer) clearTimeout(timer);
         return { url: null, error: (e && e.message) || "неизвестная ошибка" };
       });
     }).catch(function (e) {
@@ -749,11 +759,14 @@
         payload.sketch_error = res.error;
         payload.comment = (payload.comment ? payload.comment + " " : "") + "[эскиз не прикрепился: " + res.error + "]";
       }
+      var ctrl2 = (typeof AbortController !== "undefined") ? new AbortController() : null;
+      var timer2 = ctrl2 ? setTimeout(function () { try { ctrl2.abort(); } catch (e) {} }, 12000) : null;
       return fetch(API+"/api/lead", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload)
-      });
+        body: JSON.stringify(payload),
+        signal: ctrl2 ? ctrl2.signal : undefined
+      }).then(function (r) { if (timer2) clearTimeout(timer2); return r; });
     }).then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
       .then(function (res) {
         if (!res.ok || !res.j || !res.j.ok) {
@@ -787,7 +800,6 @@
           err.classList.remove("hidden");
           if (typeof showFallback === "function") showFallback(payload);
         });
-        showFallback(payload);
       })
       .finally(function () {
         btn.disabled = false;
