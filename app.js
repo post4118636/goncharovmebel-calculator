@@ -667,7 +667,15 @@
     if (tg) {
       // Внутри Telegram: отдаём заявку боту, он сохранит её и пришлёт мастеру.
       try {
-        tg.sendData(JSON.stringify(payload));
+        var tpayload = {};
+        Object.keys(payload).forEach(function (k) { tpayload[k] = payload[k]; });
+        tpayload.init_data = tg.initData || "";
+        try {
+          if (tg.initDataUnsafe && tg.initDataUnsafe.user) {
+            tpayload.tg_user = tg.initDataUnsafe.user;
+          }
+        } catch (e) {}
+        tg.sendData(JSON.stringify(tpayload));
         reachGoal("calc_lead", payload.total);
         track("lead", { total: payload.total, plan: payload.plan || "" });
         var t2 = "Заявка отправлена!";
