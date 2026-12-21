@@ -130,6 +130,13 @@ _tmr.push({id: "3829843", type: "pageView", start: (new Date()).getTime()});
       <p class="lead">Когда вы планируете заказывать мебель? <span class="opt-note">— необязательно</span></p>
       <div class="plans" id="plans"></div>
       <p class="err hidden" id="err"></p>
+      <div class="fallback hidden" id="fallback">
+        <p class="fallback-title">Заявка не отправилась автоматически. Отправьте её одним нажатием:</p>
+        <div class="row">
+          <a class="btn btn-dark" id="fbMail" href="#">Отправить на почту</a>
+          <a class="btn btn-ghost" id="fbTg" href="https://t.me/goncharovmebel_bot">Написать в Telegram</a>
+        </div>
+      </div>
       <div class="row">
         <button class="btn btn-ghost" data-back="backStep">← Назад</button>
         <button class="btn btn-dark" id="submit">Отправить заявку</button>

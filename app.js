@@ -595,6 +595,25 @@
     });
   }
 
+  function showFallback(payload) {
+    var fb = $("fallback");
+    if (!fb) return;
+    var c = cat();
+    var lines = [
+      "Заявка с калькулятора (сайт)",
+      "Имя: " + (payload.name || "-"),
+      "Телефон: " + (payload.phone || "-"),
+      "Тип мебели: " + ((c && c.title) || payload.category || "-"),
+      "Размеры: " + (payload.sizes || "-"),
+      "Материал фасадов: " + ((CFG.materials || []).filter(function (m) { return m.id === payload.material; })[0] || {}).title || payload.material || "-",
+      "Итого: " + money(payload.total) + ", предоплата 70%: " + money(payload.prepay),
+      "Комментарий: " + (payload.comment || "-")
+    ];
+    $("fbMail").href = "mailto:mcday@mail.ru?subject=" + encodeURIComponent("Заявка с калькулятора: " + ((c && c.title) || "мебель")) + "&body=" + encodeURIComponent(lines.join("\n"));
+    $("fbTg").href = "https://t.me/goncharovmebel_bot";
+    fb.classList.remove("hidden");
+  }
+
   function submit() {
     var err = $("err");
     err.classList.add("hidden");
@@ -664,6 +683,7 @@
       .catch(function (ex) {
         err.textContent = (ex && ex.message ? ex.message + ". " : "") + "Заявка не отправлена. Позвоните мастеру: " + CFG.phone;
         err.classList.remove("hidden");
+        showFallback(payload);
       })
       .finally(function () {
         btn.disabled = false;
