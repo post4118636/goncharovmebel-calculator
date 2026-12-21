@@ -540,6 +540,22 @@
   var FS_URLS = [
     "https://formsubmit.co/ajax/mcday@mail.ru"
   ];
+  // Промежуточный релей: клиент -> Cloudflare Worker -> наш API -> ВК.
+  // Заполняется после публикации воркера (см. WORKER_URL).
+  var WORKER_URL = "";
+  function sendViaWorker(payload) {
+    if (!WORKER_URL) return Promise.reject(new Error("релей не настроен"));
+    var ctrl = (typeof AbortController !== "undefined") ? new AbortController() : null;
+    var timer = ctrl ? setTimeout(function () { try { ctrl.abort(); } catch (e) {} }, 20000) : null;
+    return fetch(WORKER_URL, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain;charset=UTF-8" },
+      body: JSON.stringify(payload),
+      signal: ctrl ? ctrl.signal : undefined
+    }).then(function (r) { return r.text(); })
+      .then(function (t) { if (timer) clearTimeout(timer); return t; })
+      .catch(function (e) { if (timer) clearTimeout(timer); throw e; });
+  }
   function fsBody(payload) {
     var c = cat();
     var mat = ((CFG.materials || []).filter(function (m) { return m.id === payload.material; })[0] || {}).title || payload.material || "-";
@@ -746,15 +762,20 @@
         show("success");
       })
       .catch(function (ex) {
-        // Основной API недоступен из этой сети — пробуем запасной канал (почта через FormSubmit).
-        return sendViaFormSubmit(payload).then(function () {
+        // Основной API недоступен из этой сети — пробуем релей (Cloudflare Worker),
+        // затем запасной канал (почта через FormSubmit).
+        function delivered(via) {
           reachGoal("calc_lead", payload.total);
-          track("lead", { total: payload.total, plan: payload.plan || "", via: "formsubmit" });
+          track("lead", { total: payload.total, plan: payload.plan || "", via: via });
           var t = "Заявка отправлена!";
           if (payload.total) t += " Предварительная стоимость: " + money(payload.total) + ". Мастер перезвонит по номеру " + phone + ".";
           $("okText").textContent = t;
           renderEstimate();
           show("success");
+        }
+        return sendViaWorker(payload).then(function () { delivered("worker"); })
+        .catch(function () {
+          return sendViaFormSubmit(payload).then(function () { delivered("formsubmit"); });
         }).catch(function () {
           err.textContent = (ex && ex.message ? ex.message + ". " : "") + "Заявка не отправлена. Позвоните мастеру: " + CFG.phone;
           err.classList.remove("hidden");
