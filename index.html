@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Калькулятор мебели — Мебель на заказ | Goncharov | КРД</title>
+<meta name="description" content="Расчёт стоимости корпусной мебели на заказ в Краснодаре: кухни, гардеробы, шкафы, встроенные шкафы-купэ и ТВ-зоны.">
+<link rel="stylesheet" href="styles.css?v=20261219a">
+<link rel="icon" href="img/logo.svg" type="image/svg+xml">
+<!-- VK Ads pixel (Top.Mail.Ru counter 3829843) -->
+<script type="text/javascript">
+var _tmr = window._tmr || (window._tmr = []);
+_tmr.push({id: "3829843", type: "pageView", start: (new Date()).getTime()});
+(function (d, w, id) {
+  if (d.getElementById(id)) return;
+  var ts = d.createElement("script"); ts.type = "text/javascript"; ts.async = true; ts.id = id;
+  ts.src = "https://top-fwz1.mail.ru/js/code.js";
+  var f = function () {var s = d.getElementsByTagName("script")[0]; s.parentNode.insertBefore(ts, s);};
+  if (w.opera == "[object Opera]") { d.addEventListener("DOMContentLoaded", f, false); } else { f(); }
+})(document, window, "tmr-code");
+</script>
+<noscript><div><img src="https://top-fwz1.mail.ru/counter?id=3829843;js=na" style="position:absolute;left:-9999px;" alt="Top.Mail.Ru" /></div></noscript>
+<!-- /VK Ads pixel -->
+</head>
+<body>
+<div class="app">
+  <header class="head">
+    <img src="img/logo.svg" alt="Логотип" class="logo">
+    <div class="head-text">
+      <b>Мебель на заказ</b>
+      <span>Goncharov | КРД</span>
+    </div>
+    <a class="head-phone" id="headPhone" href="tel:+79180756563">+7 (918) 075-65-63</a>
+    <a class="head-tg" id="tgBotLinkHead" href="https://t.me/goncharovmebel_bot?vkb">Telegram-бот</a>
+  </header>
+
+  <main>
+    <!-- Шаг 1 -->
+    <section class="card" id="step1">
+      <h1>Рассчитайте стоимость мебели</h1>
+      <p class="lead">Выберите тип конструкции — сразу перейдём к размерам и рассчитаем стоимость.</p>
+      <div class="cats" id="cats"></div>
+      <button class="btn btn-ghost hidden" id="toStep2" disabled>Дальше →</button>
+    </section>
+
+    <!-- Шаг 2: размеры -->
+    <section class="card hidden" id="step2">
+      <h2>Размеры</h2>
+      <p class="lead" id="catHint"></p>
+      <div class="fields">
+        <label id="labW">Длина<input type="text" inputmode="decimal" id="w" placeholder="2400"></label>
+        <label id="labD">Глубина, мм<input type="number" inputmode="numeric" id="d" placeholder="600"></label>
+        <label id="labH">Высота, мм<input type="number" inputmode="numeric" id="h" placeholder="2200"></label>
+      </div>
+      <p class="hint">Длину можно ввести в миллиметрах (2400), сантиметрах (240) или метрах (2,4 м) — пересчитаем сами.</p>
+      <p class="lead quick-title">Частые длины:</p>
+      <div class="quick-lens" id="quickLens">
+        <button type="button" class="qbtn" data-len="2400">2,4 м</button>
+        <button type="button" class="qbtn" data-len="3000">3 м</button>
+        <button type="button" class="qbtn" data-len="3600">3,6 м</button>
+        <button type="button" class="qbtn" data-len="4200">4,2 м</button>
+      </div>
+      <div class="row">
+        <button class="btn btn-ghost" data-back="step1">← Назад</button>
+        <button class="btn btn-dark" id="toStep3">Дальше →</button>
+      </div>
+    </section>
+
+    <!-- Шаг 2б: ТВ-зона, индивидуальный расчёт -->
+    <section class="card hidden" id="stepTv">
+      <h2>ТВ-зона</h2>
+      <p class="lead" id="tvText"></p>
+      <label class="file">
+        <input type="file" class="sketch-input" id="sketch" accept="image/*,.pdf,.jpg,.jpeg,.png,.webp">
+        <span>Приложить эскиз</span>
+      </label>
+      <p class="hint" id="sketchName"></p>
+      <div class="row">
+        <button class="btn btn-ghost" data-back="step1">← Назад</button>
+        <button class="btn btn-dark" id="tvNext">Оставить заявку →</button>
+      </div>
+    </section>
+
+    <!-- Шаг 3: материал и опции -->
+    <section class="card hidden" id="step3">
+      <h2>Материал и опции</h2>
+      <p class="lead">Материал фасадов:</p>
+      <div class="mats" id="mats"></div>
+      <div id="topBlock" class="hidden">
+        <p class="lead">Материал столешницы:</p>
+        <div class="mats" id="tops"></div>
+        <div id="topLenBlock" class="hidden">
+          <div class="fields">
+            <label id="labTopW">Длина столешницы<input type="text" inputmode="decimal" id="topW" placeholder="2400"></label>
+          </div>
+          <p class="hint">Столешница может быть короче кухни — укажите её длину в мм, см или метрах (2400 / 240 / 2,4 м), пересчитаем.</p>
+        </div>
+      </div>
+      <p class="lead">Дополнительные опции:</p>
+      <div class="opts" id="opts"></div>
+      <p class="hint" id="matHint"></p>
+      <div class="matdesc" id="matDesc"></div>
+      <div class="row">
+        <button class="btn btn-ghost" data-back="step2">← Назад</button>
+        <button class="btn btn-dark" id="toStep4">Дальше →</button>
+      </div>
+    </section>
+
+    <!-- Шаг 4: отправка заявки -->
+    <section class="card hidden" id="step4">
+      <h2>Ваши данные</h2>
+      <p class="lead">Оставьте контакты — и мы покажем готовый расчёт по вашей мебели.</p>
+      <div class="fields">
+        <label>Имя<input type="text" id="name" placeholder="Как к вам обращаться" autocomplete="name"></label>
+        <label>Телефон <span class="req">*</span><input type="tel" id="phone" placeholder="+7 (___) ___-__-__" autocomplete="tel"></label>
+      </div>
+      <label class="check"><input type="checkbox" id="agree"><span>Согласен на обработку персональных данных в соответствии с <a href="privacy.html" target="_blank" rel="noopener">Политикой конфиденциальности</a></span></label>
+      <p class="hint">Остальное — по желанию, заполните после отправки заявки.</p>
+      <div class="fields">
+        <label>Адрес <span class="opt-note">— необязательно</span><input type="text" id="address" placeholder="Улица, дом, этаж" autocomplete="street-address"></label>
+        <label>Комментарий <span class="opt-note">— необязательно</span><textarea id="comment" rows="3" placeholder="Пожелания к мебели, сроки, цвет"></textarea></label>
+      </div>
+      <div id="sketchBlock2">
+        <label class="file">
+          <input type="file" class="sketch-input" id="sketch2" accept="image/*,.pdf,.jpg,.jpeg,.png,.webp">
+          <span>Приложить эскиз (фото или PDF) — необязательно</span>
+        </label>
+        <p class="hint" id="sketchName2"></p>
+      </div>
+      <p class="lead">Когда вы планируете заказывать мебель? <span class="opt-note">— необязательно</span></p>
+      <div class="plans" id="plans"></div>
+      <p class="err hidden" id="err"></p>
+      <div class="row">
+        <button class="btn btn-ghost" data-back="backStep">← Назад</button>
+        <button class="btn btn-dark" id="submit">Отправить заявку</button>
+      </div>
+    </section>
+
+    <!-- Успех: заявка отправлена + расчёт -->
+    <section class="card estimate hidden" id="success">
+      <div class="ok-icon">✓</div>
+      <h2>Заявка отправлена!</h2>
+      <p class="lead" id="okText"></p>
+      <div class="est-rows" id="estRows"></div>
+      <div class="est-total">
+        <span>Итого</span><b id="estTotal">—</b>
+      </div>
+      <div class="est-total prepay">
+        <span id="estPrepayLabel">Предоплата 70%</span><b id="estPrepay">—</b>
+      </div>
+      <p class="hint">Расчёт предварительный, точная смета — после замера и эскиза. Мастер свяжется с вами по телефону в рабочее время.</p>
+    </section>
+
+    <a class="tg" id="tgLink" href="https://vk.com/club243841883">Написать в сообщество ВК</a>
+    <a class="tg" id="tgBotLink" href="https://t.me/goncharovmebel_bot?vkb">Написать в Telegram-бот</a>
+
+    <p class="foot">Мебель на заказ | Goncharov | КРД · Краснодар · Предоплата 70% · Изготовление 25–35 дней</p>
+    <p class="foot"><a href="privacy.html" target="_blank" rel="noopener">Политика конфиденциальности</a></p>
+  </main>
+</div>
+<script src="app.js?v=20261219a"></script>
+</body>
+</html>
