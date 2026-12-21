@@ -63,6 +63,18 @@
   }
 
   var STEPS = ["step1", "step2", "stepTv", "step3", "step4", "success"];
+  // Telegram Mini App: если калькулятор открыт внутри Telegram, заявка уходит
+  // прямо в бота через sendData — без обращения к API (работает с любой сети).
+  function tgApp() {
+    try {
+      var tg = window.Telegram && window.Telegram.WebApp;
+      if (!tg) return null;
+      if (tg.ready) tg.ready();
+      if (tg.expand) tg.expand();
+      return tg;
+    } catch (e) { return null; }
+  }
+
   function show(id) {
     STEPS.forEach(function (k) { $(k).classList.toggle("hidden", k !== id); });
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -620,6 +632,7 @@
     var name = $("name").value.trim();
     var phone = $("phone").value.trim();
     if (!name) { err.textContent = "Укажите имя"; err.classList.remove("hidden"); return; }
+    if (!state.plan) { err.textContent = "Выберите, когда планируете заказывать мебель"; err.classList.remove("hidden"); return; }
     if (!phone) { err.textContent = "Укажите телефон"; err.classList.remove("hidden"); return; }
     if (!$("agree").checked) { err.textContent = "Нужно согласие на обработку персональных данных"; err.classList.remove("hidden"); return; }
     collect();
@@ -649,6 +662,25 @@
     var btn = $("submit");
     btn.disabled = true;
     btn.textContent = "Отправляем…";
+    var tg = tgApp();
+    if (tg) {
+      // Внутри Telegram: отдаём заявку боту, он сохранит её и пришлёт мастеру.
+      try {
+        tg.sendData(JSON.stringify(payload));
+        reachGoal("calc_lead", payload.total);
+        track("lead", { total: payload.total, plan: payload.plan || "" });
+        var t2 = "Заявка отправлена!";
+        if (payload.total) t2 += " Предварительная стоимость: " + money(payload.total) + ". Мастер перезвонит по номеру " + phone + ".";
+        $("okText").textContent = t2;
+        renderEstimate();
+        show("success");
+        btn.disabled = false;
+        btn.textContent = "Отправить заявку";
+        return;
+      } catch (e) {
+        // не получилось — пробуем обычный путь ниже
+      }
+    }
     uploadSketch().then(function (res) {
       var url = (res && res.url) || state.sketchUrl;
       if (url) {
