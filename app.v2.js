@@ -63,18 +63,6 @@
   }
 
   var STEPS = ["step1", "step2", "stepTv", "step3", "step4", "success"];
-  // Telegram Mini App: если калькулятор открыт внутри Telegram, заявка уходит
-  // прямо в бота через sendData — без обращения к API (работает с любой сети).
-  function tgApp() {
-    try {
-      var tg = window.Telegram && window.Telegram.WebApp;
-      if (!tg) return null;
-      if (tg.ready) tg.ready();
-      if (tg.expand) tg.expand();
-      return tg;
-    } catch (e) { return null; }
-  }
-
   function show(id) {
     STEPS.forEach(function (k) { $(k).classList.toggle("hidden", k !== id); });
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -723,37 +711,6 @@
     var btn = $("submit");
     btn.disabled = true;
     btn.textContent = "Отправляем…";
-    var tg = tgApp();
-    // Ветку Mini App берём только при настоящей подписи Telegram (initData).
-    // В обычном браузере внутри Telegram объект Telegram.WebApp есть, но initData пуст —
-    // sendData тогда молча теряется, и заявка никуда не уходит.
-    if (tg && !(tg.initData && String(tg.initData).length > 10)) tg = null;
-    if (tg) {
-      // Внутри Telegram: отдаём заявку боту, он сохранит её и пришлёт мастеру.
-      try {
-        var tpayload = {};
-        Object.keys(payload).forEach(function (k) { tpayload[k] = payload[k]; });
-        tpayload.init_data = tg.initData || "";
-        try {
-          if (tg.initDataUnsafe && tg.initDataUnsafe.user) {
-            tpayload.tg_user = tg.initDataUnsafe.user;
-          }
-        } catch (e) {}
-        tg.sendData(JSON.stringify(tpayload));
-        reachGoal("calc_lead", payload.total);
-        track("lead", { total: payload.total, plan: payload.plan || "" });
-        var t2 = "Заявка отправлена!";
-        if (payload.total) t2 += " Предварительная стоимость: " + money(payload.total) + ". Мастер перезвонит по номеру " + phone + ".";
-        $("okText").textContent = t2;
-        renderEstimate();
-        show("success");
-        btn.disabled = false;
-        btn.textContent = "Отправить заявку";
-        return;
-      } catch (e) {
-        // не получилось — пробуем обычный путь ниже
-      }
-    }
     uploadSketch().then(function (res) {
       var url = (res && res.url) || state.sketchUrl;
       if (url) {
