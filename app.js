@@ -526,6 +526,27 @@
         });
         if (!f) return;
         // грузим сразу, чтобы файл не потерялся при переходе между шагами
+    uploadSketch().then(function (res) {
+          var url = res && res.url;
+          if (url) {
+            state.sketchUrl = url;
+            ["sketchName", "sketchName2"].forEach(function (id) {
+              var el = $(id);
+              if (el) el.textContent = "Файл прикреплён: " + f.name;
+            });
+          } else {
+            ["sketchName", "sketchName2"].forEach(function (id) {
+              var el = $(id);
+              if (el) el.textContent = "Не удалось загрузить файл: " + ((res && res.error) || "ошибка");
+            });
+          }
+        });
+      });
+    });
+    $("submit").addEventListener("click", submit);
+    updateSketchBlock();
+  }
+
       // Запасной канал доставки: работает из любой сети (в т.ч. где не открывается наш API).
   // FormSubmit отправляет заявку письмом на mcday@mail.ru и 4118636@gmail.com.
   var FS_URLS = [
@@ -581,27 +602,6 @@
         }).catch(function () { if (timer) clearTimeout(timer); return next(); });
     }
     return next();
-  }
-
-    uploadSketch().then(function (res) {
-          var url = res && res.url;
-          if (url) {
-            state.sketchUrl = url;
-            ["sketchName", "sketchName2"].forEach(function (id) {
-              var el = $(id);
-              if (el) el.textContent = "Файл прикреплён: " + f.name;
-            });
-          } else {
-            ["sketchName", "sketchName2"].forEach(function (id) {
-              var el = $(id);
-              if (el) el.textContent = "Не удалось загрузить файл: " + ((res && res.error) || "ошибка");
-            });
-          }
-        });
-      });
-    });
-    $("submit").addEventListener("click", submit);
-    updateSketchBlock();
   }
 
   function compressImage(file, maxDim, quality) {
