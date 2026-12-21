@@ -579,7 +579,25 @@
       name: payload.name || "",
       phone: payload.phone || "",
       message: lines.join("\n"),
-      _subject: "Заявка с калькулятора: " + ((c && c.title) || "мебель") + " (" + (payload.phone || "") + ")"
+      _subject: "Заявка с калькулятора: " + ((c && c.title) || "мебель") + " (" + (payload.phone || "") + ")",
+      // Вебхук: серверы FormSubmit (не из РФ) дотягиваются до нашего API и он
+      // публикует заявку в ВК.
+      _webhook: "https://goncharovmebel-vk.spru.run/api/lead-hook",
+      category: payload.category || "",
+      sizes: payload.sizes || "",
+      material: payload.material || "",
+      countertop: payload.countertop || "",
+      countertop_len: payload.countertop_len || "",
+      options: (payload.options || []).join(","),
+      total: String(payload.total || 0),
+      prepay: String(payload.prepay || 0),
+      plan: payload.plan || "",
+      comment: payload.comment || "",
+      utm_source: payload.utm_source || "",
+      utm_medium: payload.utm_medium || "",
+      utm_campaign: payload.utm_campaign || "",
+      utm_content: payload.utm_content || "",
+      vk_referrer: payload.vk_referrer || ""
     };
   }
   function sendViaFormSubmit(payload) {
@@ -592,10 +610,12 @@
       // отбивает браузер вызовом OPTIONS. Тело при этом остаётся JSON-строкой.
       var ctrl = (typeof AbortController !== "undefined") ? new AbortController() : null;
       var timer = ctrl ? setTimeout(function () { try { ctrl.abort(); } catch (e) {} }, 20000) : null;
+      var params = new URLSearchParams();
+      Object.keys(body).forEach(function (k) { params.append(k, String(body[k] == null ? "" : body[k])); });
       return fetch(url, {
         method: "POST",
-        headers: { "Content-Type": "text/plain;charset=UTF-8" },
-        body: JSON.stringify(body),
+        headers: { "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8" },
+        body: params.toString(),
         signal: ctrl ? ctrl.signal : undefined
       }).then(function (r) { return r.text().then(function (t) { return { ok: r.ok, t: t }; }); })
         .then(function (r) {
