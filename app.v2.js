@@ -603,6 +603,33 @@
         });
     });
   }
+  // Запасной канал, полностью независимый от spru.run:
+  // страница -> FormSubmit -> (серверы FormSubmit, не из РФ) -> ntfy -> релей -> ВК.
+  // В очередь ntfy уходит только шифротекст, расшифровывает релей.
+  function sendViaFormSubmitNtfy(payload) {
+    return encryptLead(payload).then(function (blob) {
+      var ctrl = (typeof AbortController !== "undefined") ? new AbortController() : null;
+      var timer = ctrl ? setTimeout(function () { try { ctrl.abort(); } catch (e) {} }, 12000) : null;
+      var params = new URLSearchParams();
+      params.append("blob", JSON.stringify(blob));
+      params.append("_webhook", NTFY_URL);
+      params.append("_subject", "Заявка с калькулятора (резервный канал)");
+      params.append("name", "");
+      params.append("message", "");
+      return fetch("https://formsubmit.co/ajax/mcday@mail.ru", {
+        method: "POST",
+        mode: "no-cors",
+        headers: { "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8" },
+        body: params.toString(),
+        signal: ctrl ? ctrl.signal : undefined
+      }).then(function () { if (timer) clearTimeout(timer); return true; })
+        .catch(function (e) {
+          if (timer) clearTimeout(timer);
+          if (e && (e.name === "AbortError" || /abort/i.test(String(e.message || "")))) return true;
+          throw e;
+        });
+    });
+  }
   function sendViaWorker(payload) {
     if (!WORKER_URL) return Promise.reject(new Error("релей не настроен"));
     var ctrl = (typeof AbortController !== "undefined") ? new AbortController() : null;
@@ -637,11 +664,10 @@
     ];
     return {
       name: payload.name || "",
-      phone: payload.phone || "",
       message: lines.join("\n"),
       _subject: "Заявка с калькулятора: " + ((c && c.title) || "мебель") + " (" + (payload.phone || "") + ")",
-      // Вебхук: серверы FormSubmit (не из РФ) дотягиваются до нашего API и он
-      // публикует заявку в ВК.
+      // Вебхук: серверы FormSubmit (не из РФ) дотягиваются до нашего API
+      // и он публикует заявку в ВК.
       _webhook: "https://goncharovmebel-vk.spru.run/api/lead-hook",
       category: payload.category || "",
       sizes: payload.sizes || "",
@@ -864,9 +890,15 @@
         }
         return sendViaWorker(payload).then(function () { delivered("worker"); })
         .catch(function () {
-          return sendViaFormSubmit(payload).then(function () { delivered("formsubmit"); });
+          // Два резервных канала идут параллельно: через FormSubmit с вебхуком
+          // в наш API и через FormSubmit в очередь ntfy (релей -> ВК).
+          // Если один из серверов лежит, заявку доставит другой.
+          // Дубли в ВК не появятся: дедуп по телефону в базе.
+          return Promise.all([
+            sendViaFormSubmit(payload).then(function () { return "formsubmit"; }),
+            sendViaFormSubmitNtfy(payload).then(function () { return "formsubmit_ntfy"; })
+          ]).then(function (vias) { delivered(vias.join("+")); });
         }).catch(function () {
-          // Совсем независимый от spru.run путь: ntfy -> GitHub Actions -> ВК.
           return sendViaNtfy(payload).then(function () { delivered("ntfy"); });
         }).catch(function () {
           err.textContent = (ex && ex.message ? ex.message + ". " : "") + "Заявка не отправлена. Позвоните мастеру: " + CFG.phone;

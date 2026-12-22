@@ -30,6 +30,40 @@ def load_state():
 def save_state(st):
     json.dump(st, open(STATE, "w"), ensure_ascii=False, indent=1)
 
+def extract_blob(body_txt):
+    """Достаёт зашифрованный блоб из сообщения ntfy.
+
+    Форматы:
+      1) прямая отправка: {"c": "...", "k": "...", "n": "...", "t": ""}
+      2) через FormSubmit: {"form_data": "{...json с полем blob...}"}
+    """
+    raw = body_txt
+    try:
+        outer = json.loads(body_txt)
+    except Exception:
+        outer = None
+    if isinstance(outer, dict) and "form_data" in outer:
+        fd = outer["form_data"]
+        if isinstance(fd, str):
+            try:
+                fd = json.loads(fd)
+            except Exception:
+                fd = {}
+        if isinstance(fd, dict):
+            blob = fd.get("blob")
+            if isinstance(blob, str):
+                try:
+                    return json.loads(blob)
+                except Exception:
+                    return None
+            if isinstance(blob, dict):
+                return blob
+            return None
+    if isinstance(outer, dict) and "c" in outer and "k" in outer:
+        return outer
+    return None
+
+
 def decrypt_blob(blob_json):
     blob = json.loads(blob_json)
     key = serialization.load_pem_private_key(base64.b64decode(PRIV_B64), password=None)
@@ -82,14 +116,17 @@ def main():
         if msg.get("event") != "message":
             continue
         msgs.append(msg)
-    msgs.sort(key=lambda m: m.get("id") or "")
     for msg in msgs:
         body_txt = msg.get("message", "")
         if not body_txt or len(body_txt) > 4000:
             st["last_id"] = msg.get("id", st.get("last_id", ""))
             continue
+        blob = extract_blob(body_txt)
+        if not blob:
+            st["last_id"] = msg.get("id", st.get("last_id", ""))
+            continue
         try:
-            p = decrypt_blob(body_txt)
+            p = decrypt_blob(json.dumps(blob))
         except Exception as e:
             print("skip (decrypt):", e)
             continue
