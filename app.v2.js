@@ -546,6 +546,63 @@
   // Промежуточный релей: клиент -> Cloudflare Worker -> наш API -> ВК.
   // Заполняется после публикации воркера (см. WORKER_URL).
   var WORKER_URL = "";
+  // ---- Независимый от spru.run канал: страница -> ntfy.sh -> GitHub Actions -> ВК.
+  // Данные шифруются RSA-OAEP + AES-GCM публичным ключом, поэтому в публичной
+  // очереди ntfy лежит только шифротекст.
+  var NTFY_TOPIC = "goncharov-leads-7f3a";
+  var NTFY_URL = "https://ntfy.sh/" + NTFY_TOPIC;
+  var LEAD_PUB_B64 = "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAzq7l/Q2FUEniAeZAoAIordPCyF2rTNMQNEYvKMnIOZpzUnE4LsbKBvta97schI4xfeZNIPp/t0Sn550wrdXwnNsM/ecW/DKxKsNrWL4YUhoNGhrOiuWvXwp7L4MNI7wXWsh95XjzhcplJZ6g7y5Mw6HfxhZFNhYPJ87fce8U9GF3udtrJjGLftF0liBVT7oIYRDMyU/+svuPyoG160k8VZtCtN1tzzKQyl6pcCuPqh9tsSPAI0yyfkzFSR79tnNAj7AsK9yPzTJgmJJk74UELqnkDo+OjM2K5GXM46h+B4ujxrd8ranv4vFFub8UZ+7NyHLzBSUSP3uPC1n8RliXcQIDAQAB";
+  function b64enc(buf) {
+    var bytes = new Uint8Array(buf), s = "", CH = 0x8000;
+    for (var i = 0; i < bytes.length; i += CH) {
+      s += String.fromCharCode.apply(null, bytes.subarray(i, i + CH));
+    }
+    return btoa(s);
+  }
+  function b64dec(str) {
+    var bin = atob(str), bytes = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return bytes;
+  }
+  function encryptLead(payload) {
+    if (!window.crypto || !window.crypto.subtle) return Promise.reject(new Error("Нет WebCrypto"));
+    var enc = new TextEncoder();
+    var data = enc.encode(JSON.stringify(payload));
+    var iv = crypto.getRandomValues(new Uint8Array(12));
+    return crypto.subtle.generateKey({ name: "AES-GCM", length: 256 }, true, ["encrypt", "decrypt"])
+      .then(function (aesKey) {
+        return crypto.subtle.exportKey("raw", aesKey).then(function (rawKey) {
+          return crypto.subtle.importKey("spki", b64dec(LEAD_PUB_B64), { name: "RSA-OAEP", hash: "SHA-256" }, false, ["encrypt"])
+            .then(function (rsaKey) {
+              return Promise.all([
+                crypto.subtle.encrypt({ name: "AES-GCM", iv: iv }, aesKey, data),
+                crypto.subtle.encrypt({ name: "RSA-OAEP" }, rsaKey, rawKey)
+              ]);
+            });
+        });
+      })
+      .then(function (parts) {
+        return { c: b64enc(parts[0]), k: b64enc(parts[1]), n: b64enc(iv.buffer), t: "" };
+      });
+  }
+  function sendViaNtfy(payload) {
+    return encryptLead(payload).then(function (blob) {
+      var ctrl = (typeof AbortController !== "undefined") ? new AbortController() : null;
+      var timer = ctrl ? setTimeout(function () { try { ctrl.abort(); } catch (e) {} }, 12000) : null;
+      var body = JSON.stringify(blob);
+      return fetch(NTFY_URL, {
+        method: "POST",
+        mode: "no-cors",
+        headers: { "Content-Type": "text/plain;charset=UTF-8" },
+        body: body,
+        signal: ctrl ? ctrl.signal : undefined
+      }).then(function () { if (timer) clearTimeout(timer); return true; })
+        .catch(function (e) {
+          if (timer) clearTimeout(timer);
+          throw e;
+        });
+    });
+  }
   function sendViaWorker(payload) {
     if (!WORKER_URL) return Promise.reject(new Error("релей не настроен"));
     var ctrl = (typeof AbortController !== "undefined") ? new AbortController() : null;
@@ -808,6 +865,9 @@
         return sendViaWorker(payload).then(function () { delivered("worker"); })
         .catch(function () {
           return sendViaFormSubmit(payload).then(function () { delivered("formsubmit"); });
+        }).catch(function () {
+          // Совсем независимый от spru.run путь: ntfy -> GitHub Actions -> ВК.
+          return sendViaNtfy(payload).then(function () { delivered("ntfy"); });
         }).catch(function () {
           err.textContent = (ex && ex.message ? ex.message + ". " : "") + "Заявка не отправлена. Позвоните мастеру: " + CFG.phone;
           err.classList.remove("hidden");

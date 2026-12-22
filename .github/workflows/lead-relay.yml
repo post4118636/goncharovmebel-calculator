@@ -1,0 +1,30 @@
+name: lead-relay
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  relay:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install cryptography
+      - name: Deliver leads to VK
+        env:
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          VK_TOKEN: ${{ secrets.VK_TOKEN }}
+          VK_GROUP_ID: ${{ secrets.VK_GROUP_ID }}
+          VK_ADMIN_PEER_ID: ${{ secrets.VK_ADMIN_PEER_ID }}
+          LEAD_RSA_PRIVATE_B64: ${{ secrets.LEAD_RSA_PRIVATE_B64 }}
+        run: python relay_leads.py
+      - name: Save state
+        run: |
+          git config user.name "relay-bot"
+          git config user.email "relay-bot@users.noreply.github.com"
+          git add relay_state.json || true
+          git diff --staged --quiet || git commit -m "relay state" && git push
