@@ -39,9 +39,9 @@
         Object.keys(extra).forEach(function (k) { body[k] = extra[k]; });
       }
       if (navigator.sendBeacon) {
-        navigator.sendBeacon(API+"/api/track", new Blob([JSON.stringify(body)], { type: "application/json" }));
+        navigator.sendBeacon(API+"/api/track", new Blob([JSON.stringify(body)], { type: "text/plain;charset=UTF-8" }));
       } else {
-        fetch(API+"/api/track", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+        fetch(API+"/api/track", { method: "POST", headers: { "Content-Type": "text/plain;charset=UTF-8" }, body: JSON.stringify(body) });
       }
     } catch (e) { /* трекинг не должен ломать форму */ }
   }
@@ -757,9 +757,11 @@
       }
       var ctrl2 = (typeof AbortController !== "undefined") ? new AbortController() : null;
       var timer2 = ctrl2 ? setTimeout(function () { try { ctrl2.abort(); } catch (e) {} }, 12000) : null;
+      // Content-Type: text/plain — простой запрос без CORS-preflight.
+      // Тело остаётся JSON-строкой, сервер разбирает его как JSON.
       return fetch(API+"/api/lead", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "text/plain;charset=UTF-8" },
         body: JSON.stringify(payload),
         signal: ctrl2 ? ctrl2.signal : undefined
       }).then(function (r) { if (timer2) clearTimeout(timer2); return r; });
