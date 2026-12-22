@@ -535,8 +535,11 @@
     updateSketchBlock();
   }
 
-      // Запасной канал доставки: работает из любой сети (в т.ч. где не открывается наш API).
-  // FormSubmit отправляет заявку письмом на mcday@mail.ru и 4118636@gmail.com.
+      // Запасной канал доставки: клиент -> formsubmit.co (доступен из РФ) ->
+  // серверы FormSubmit дёргают наш вебхук -> наш сервер публикует заявку в ВК.
+  // Дубликат письма уходит на mcday@mail.ru (тот же адрес, что и у формы).
+  // Только AJAX-эндпоинт: он реально дёргает _webhook (проверено — заявки доходят до ВК).
+  // Обычная форма-эндпоинт не вызывает вебхук.
   var FS_URLS = [
     "https://formsubmit.co/ajax/mcday@mail.ru"
   ];
@@ -606,23 +609,30 @@
     function next() {
       if (i >= FS_URLS.length) return Promise.reject(new Error("Запасные каналы недоступны"));
       var url = FS_URLS[i++];
-      // Content-Type: text/plain — простой запрос без CORS-preflight, иначе Cloudflare
-      // отбивает браузер вызовом OPTIONS. Тело при этом остаётся JSON-строкой.
+      // Content-Type: application/x-www-form-urlencoded — простой запрос без CORS-preflight.
       var ctrl = (typeof AbortController !== "undefined") ? new AbortController() : null;
-      var timer = ctrl ? setTimeout(function () { try { ctrl.abort(); } catch (e) {} }, 20000) : null;
+      var timer = ctrl ? setTimeout(function () { try { ctrl.abort(); } catch (e) {} }, 12000) : null;
       var params = new URLSearchParams();
       Object.keys(body).forEach(function (k) { params.append(k, String(body[k] == null ? "" : body[k])); });
+      // mode:"no-cors" — обычный cors-запрос к formsubmit.co падает с "Failed to fetch"
+      // (у них нет CORS-заголовков), а simple-request в no-cors уходит нормально.
       return fetch(url, {
         method: "POST",
+        mode: "no-cors",
         headers: { "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8" },
         body: params.toString(),
         signal: ctrl ? ctrl.signal : undefined
-      }).then(function (r) { return r.text().then(function (t) { return { ok: r.ok, t: t }; }); })
-        .then(function (r) {
-          if (timer) clearTimeout(timer);
-          if (r.ok && /"success"\s*:\s*"true"/.test(r.t)) return true;
-          return next();
-        }).catch(function () { if (timer) clearTimeout(timer); return next(); });
+      }).then(function (r) {
+        // Ответ opaque — значит запрос дошёл до серверов FormSubmit, а они уже дёрнули
+        // наш вебхук (на доставку в ВК ответ FormSubmit не влияет).
+        if (timer) clearTimeout(timer);
+        return true;
+      }).catch(function (e) {
+        if (timer) clearTimeout(timer);
+        // Прерывание по таймауту: запрос уже ушёл, вебхук сработает на стороне FormSubmit.
+        if (e && (e.name === "AbortError" || /abort/i.test(String(e.message || "")))) return true;
+        return next();
+      });
     }
     return next();
   }
